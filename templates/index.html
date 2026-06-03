@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Tableau de Suivi — Index INSEE Construction</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="header-logo">
+        <span class="logo-icon">📊</span>
+        <div>
+          <h1>Indices INSEE Construction</h1>
+          <p class="header-subtitle">Tableau de suivi de l'évolution des index — BT 49 &amp; BT 53</p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <span id="last-update">Chargement…</span>
+        <button id="btn-refresh" class="btn-refresh" title="Mettre à jour les données depuis l'API INSEE">
+          <span class="refresh-icon">↻</span>
+          <span class="refresh-label">Rafraîchir</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tab-nav">
+    <button class="tab-btn active" data-tab="dashboard">🏠 Tableau de bord</button>
+    <button class="tab-btn" data-tab="evaluation">🔍 Évaluation personnalisée</button>
+    <button class="tab-btn" data-tab="historique">📈 Historique</button>
+    <button class="tab-btn" data-tab="notice">ℹ️ Notice</button>
+  </nav>
+
+  <!-- ===== TAB: DASHBOARD ===== -->
+  <section id="tab-dashboard" class="tab-content active">
+    <div class="section-header">
+      <h2>Évolution — Mois publié vs Mois précédent</h2>
+      <p class="section-desc">Affiche automatiquement la dernière valeur publiée et son évolution par rapport au mois précédent.</p>
+    </div>
+
+    <div class="filter-bar">
+      <label>Filtrer :
+        <select id="filter-bt">
+          <option value="all">Tous les indices</option>
+          <option value="BT53">Composition BT 53</option>
+          <option value="BT49">Composition BT 49</option>
+          <option value="Commun">Communs BT49 &amp; BT53</option>
+          <option value="Index">Index synthétiques (BT49 / BT53)</option>
+        </select>
+      </label>
+    </div>
+
+    <div id="dashboard-table-wrap" class="table-wrap">
+      <div class="loader">Chargement des données…</div>
+    </div>
+  </section>
+
+  <!-- ===== TAB: EVALUATION ===== -->
+  <section id="tab-evaluation" class="tab-content hidden">
+    <div class="section-header">
+      <h2>Évaluation personnalisée des évolutions</h2>
+      <p class="section-desc">Comparez deux mois de votre choix. Renseignez les deux cellules ci-dessous.</p>
+    </div>
+
+    <div class="eval-inputs card">
+      <div class="eval-field">
+        <label for="mois-eval">📅 Mois d'évaluation <span class="hint">(le plus récent)</span></label>
+        <select id="mois-eval"><option value="">— Choisir —</option></select>
+      </div>
+      <div class="eval-arrow">→</div>
+      <div class="eval-field">
+        <label for="mois-ref">📅 Mois de référence <span class="hint">(comparaison)</span></label>
+        <select id="mois-ref"><option value="">— Choisir —</option></select>
+      </div>
+      <button id="btn-eval" class="btn-primary">Calculer les évolutions</button>
+    </div>
+
+    <div id="eval-table-wrap" class="table-wrap">
+      <p class="placeholder">Sélectionnez deux mois puis cliquez sur « Calculer ».</p>
+    </div>
+  </section>
+
+  <!-- ===== TAB: HISTORIQUE ===== -->
+  <section id="tab-historique" class="tab-content hidden">
+    <div class="section-header">
+      <h2>Historique des indices</h2>
+      <p class="section-desc">Visualisez l'évolution d'un ou plusieurs indices sur toute la période disponible.</p>
+    </div>
+
+    <div class="histo-controls card">
+      <div class="histo-select-wrap">
+        <label>Sélectionner des indices :</label>
+        <div id="index-checkboxes" class="checkbox-group"></div>
+      </div>
+      <button id="btn-plot" class="btn-primary">Afficher le graphique</button>
+    </div>
+
+    <div class="chart-container card">
+      <canvas id="histoChart" height="100"></canvas>
+    </div>
+
+    <div id="histo-table-wrap" class="table-wrap hidden"></div>
+  </section>
+
+  <!-- ===== TAB: NOTICE ===== -->
+  <section id="tab-notice" class="tab-content hidden">
+    <div class="section-header">
+      <h2>Notice d'utilisation</h2>
+    </div>
+    <div class="notice-card card">
+      <h3>Fonctionnement du tableau de bord</h3>
+      <p>Ce tableau de bord suit l'évolution mensuelle des index INSEE de la construction (<strong>BT 49</strong>, <strong>BT 53</strong> et leurs composantes : Matériel, Travail, Énergie, Frais divers, Transport, Bitume, Plastique, Sables/graviers, Aluminium, etc.).</p>
+
+      <h3>Structure des données</h3>
+      <p>Chaque indice contient un historique mensuel avec : <em>ID INSEE, Nom, Année, Mois, Période, Valeur, Type de donnée (Provisoire ou Définitive)</em>. Les données les plus récentes sont affichées en premier.</p>
+
+      <h3>Tableau de bord</h3>
+      <ul>
+        <li><strong>Évolution mois publié vs mois précédent</strong> : affiche automatiquement la valeur du dernier mois publié et son évolution par rapport au mois précédent.</li>
+        <li><strong>Évaluation personnalisée</strong> : compare deux mois choisis par l'utilisateur.</li>
+      </ul>
+
+      <h3>⚠️ Points d'attention</h3>
+      <ul>
+        <li>Les indices marqués <span class="badge approx">APPROX</span> (ex : Plastiques alvéolaires) ne sont pas diffusés directement. Ils sont substitués par l'indice du groupe auquel ils appartiennent. Les évolutions sont donc <strong>approximatives</strong>.</li>
+        <li>Le type de donnée <span class="badge prov">Provisoire</span> indique que les derniers mois peuvent être révisés par l'INSEE le mois suivant.</li>
+        <li>Les données de type <span class="badge def">Définitive</span> sont consolidées.</li>
+      </ul>
+
+      <h3>Mise à jour des données</h3>
+      <p>Pour mettre à jour les données, remplacez le fichier <code>data/indices.json</code> ou modifiez le script de chargement pour pointer vers la nouvelle source Excel INSEE.</p>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <p>Source : INSEE — Index de la Construction | Application développée avec Flask &amp; Chart.js</p>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
